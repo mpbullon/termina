@@ -18,6 +18,7 @@ module Elaboration.Obligations (
 ) where
 
 import Lowering.AST
+
 import Semantic.Types
 import Core.Utils (intTy, posTy)
 import Utils.Annotations

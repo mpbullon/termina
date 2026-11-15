@@ -5,7 +5,7 @@
         "checked": 3
     },
     "modules": [
-        {
+        { 
             "module": "test",
             "file": "test",
             "obligations": [

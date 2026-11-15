@@ -1,0 +1,41 @@
+{
+    "summary": {
+        "obligations": 2,
+        "discharged": 1,
+        "checked": 1
+    },
+    "modules": [
+        {
+            "module": "test",
+            "file": "test",
+            "obligations": [
+                {
+                    "start": {
+                        "line": 2,
+                        "column": 9
+                    },
+                    "end": {
+                        "line": 2,
+                        "column": 16
+                    },
+                    "property": "index-in-bounds",
+                    "status": "checked"
+                },
+                {
+                    "start": {
+                        "line": 2,
+                        "column": 18
+                    },
+                    "end": {
+                        "line": 2,
+                        "column": 32
+                    },
+                    "property": "index-in-bounds",
+                    "status": "discharged",
+                    "prover": "constant",
+                    "reason": "the index is a constant"
+                }
+            ]
+        }
+    ]
+}
