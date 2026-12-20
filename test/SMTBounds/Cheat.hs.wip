@@ -1,0 +1,43 @@
+module SMTBounds.Cheat (cheatProofs) where
+
+import Lowering.AST
+import BasicBlocks (simpleBlockChildren)
+import Core.Tree (Child'(..))
+import Semantic.Types (SemanticAnn)
+import Elaboration.Obligations
+import Command.Types
+
+import qualified Data.Map.Strict as M
+
+--Si la expresión es un acceso a un objeto, se pasa a objectChecks para que genere la obligación
+expressionObligations :: Expression SemanticAnn -> [Obligation]
+expressionObligations expr = case expr of
+  AccessObject obj -> objectChecks obj
+  _                -> []
+
+basicBlockObligations :: BasicBlock SemanticAnn -> [Obligation]
+basicBlockObligations bb =
+  case simpleBlockChildren bb of
+    Nothing       -> []
+    Just children -> concatMap childObligations children
+
+childObligations :: Child SemanticAnn -> [Obligation]
+childObligations (ChildExpr e) = expressionObligations e
+childObligations _             = []
+
+blockObligations :: Block SemanticAnn -> [Obligation]
+blockObligations block = concatMap basicBlockObligations (blockBody block)
+
+elementObligations :: AnnASTElement SemanticAnn -> [Obligation]
+elementObligations (Function _ _ _ body _ _) = blockObligations body
+elementObligations _                         = []
+
+fakeProof :: Obligation -> (ObligationId, Evidence)
+fakeProof ob = (obligationId ob, Evidence "smt" "fake proof: experiment")
+
+cheatModule :: AnnotatedProgram SemanticAnn -> Proofs
+cheatModule prog =
+  M.fromList (map fakeProof (concatMap elementObligations prog))
+
+cheatProofs :: LoweredProject -> ProjectProofs
+cheatProofs = M.map (cheatModule . loweredAST . metadata)

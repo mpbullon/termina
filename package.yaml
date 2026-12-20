@@ -57,6 +57,7 @@ dependencies:
 - cryptohash-sha256
 # The XSDB command server of the PYNQ
 - network
+- simple-smt
 
 ghc-options:
 - -Wall

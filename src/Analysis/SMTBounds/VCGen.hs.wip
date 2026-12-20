@@ -1,0 +1,64 @@
+{-# OPTIONS_GHC -Wno-unused-top-binds #-}
+-- | The walk of a body that gives a verification condition for each obligation.
+module Analysis.SMTBounds.VCGen () where
+
+import qualified SimpleSMT as SMT
+import Elaboration.Obligations (ObligationId)
+import Semantic.AST as AST
+import qualified Data.Map as Map
+import Data.List (nub)
+
+data VC = VC
+  { vcId      :: ObligationId         -- qué obligación se está intentando verificar
+  , vcVars  :: [(String, SMT.SExpr)]  -- todas las variables creadas hasta ese punto del programa, con su tipo
+  , vcDefinitions  :: [SMT.SExpr]     -- asignaciones (no se desapila)
+  , vcPathConditions :: [SMT.SExpr]   -- hipótesis activas (se desapila)
+  , vcGoal      :: SMT.SExpr          -- lo que queremos probar (bvult e N)
+  } deriving (Eq, Show)
+
+---------- Gestión del SSA --------------
+type SSAMap = Map.Map AST.VarName Int
+
+ssaName :: AST.VarName -> Int -> String
+ssaName x n = x ++ "_" ++ show n
+
+lookupSSA :: AST.VarName -> SSAMap -> String
+lookupSSA varName varMap = 
+  case Map.lookup varName varMap of
+    Nothing -> varName
+    Just n -> ssaName varName n
+
+freshSSAName :: AST.VarName -> SSAMap -> (String, SSAMap)
+freshSSAName varName varMap = 
+  case Map.lookup varName varMap of
+      Nothing -> (ssaName varName 0, Map.insert varName 0 varMap)
+      Just n -> (ssaName varName (n+1), Map.insert varName (n+1) varMap)
+
+--Traduce una expresión de Termina a una expresión de simple-smt
+objectToSMT :: SSAMap -> AST.Object -> SMT.SExpr
+objectToSMT varMap (AST.Variable id) = SMT.Atom (lookupSSA id varMap)
+objectToSMT varMap (AST.ArrayIndexExpression ob exp) = (objectToSMT ob) (expressionToSMT exp)
+-- El resto no los entiendo
+
+exprToSMT :: SSAMap -> AST.Expression -> SMT.SExpr
+exprToSMT varMap (AST.AccessObject obj) = (objectToSMT varMap obj)
+exprToSMT varMap (AST.Constant const) = SMT.bvBin 32 (fromIntegral n)
+exprSMT varMap (AST.BinOp op a b) = case op of
+  AST.Multiplication -> SMT.bvMul (exprToSMT varMap a) (exprToSMT varMap b)
+  --AST.Division -> 
+  AST.Addition -> SMT.bvAdd (exprToSMT varMap a) (exprToSMT varMap b)
+  AST.Subtraction -> SMT.bvSub (exprToSMT varMap a) (exprToSMT varMap b)
+  --AST.Modulo ->
+  --AST.BitwiseLeftShift ->
+  --AST.BitwiseRightShift ->
+  AST.RelationalLT -> SMT.bvULt (exprToSMT varMap a) (exprToSMT varMap b)
+  AST.RelationalLTE -> SMT.not (SMT.bvULt (exprToSMT varMap b) (exprToSMT varMap a))
+  AST.RelationalGT -> SMT.bvULt (exprToSMT varMap b) (exprToSMT varMap a)
+  AST.RelationalGTE -> SMT.not (SMT.bvULt (exprToSMT varMap a) (exprToSMT varMap b))
+  AST.RelationalEqual -> SMT.eq (exprToSMT varMap a) (exprToSMT varMap b)
+  AST.RelationalNotEqual -> SMT.not (SMT.eq (exprToSMT varMap a) (exprToSMT varMap b))
+  --AST.BitwiseAnd ->
+  --AST.BitwiseOr ->
+  --AST.BitwiseXor ->
+  AST.LogicalAnd -> SMT.and (exprToSMT varMap a) (exprToSMT varMap b)
+  AST.LogicalOr -> SMT.or (exprToSMT varMap a) (exprToSMT varMap b)

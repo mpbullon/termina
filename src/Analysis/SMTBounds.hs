@@ -10,6 +10,7 @@ import Elaboration.Obligations (Proofs)
 import Lowering.AST (AnnotatedProgram)
 import Modules.Modules (TerminaModuleData(..))
 import Semantic.Types (SemanticAnn)
+import System.IO (hPutStrLn, stderr)
 
 import qualified Data.Map.Strict as M
 
@@ -19,8 +20,10 @@ smtProjectProofs plt = traverse (smtModuleProofs plt . loweredAST . metadata)
 
 -- | The obligations of a module that the SMT prover shows. It shows none yet.
 smtModuleProofs :: Platform -> AnnotatedProgram SemanticAnn -> IO Proofs
-smtModuleProofs _ _ = return M.empty
-
+smtModuleProofs _ program = do
+  hPutStrLn stderr ("[SMT] module with " ++ show (length program) ++ " elements")
+  return M.empty
+  
 -- | No proof for any module, for the language server and the tests.
 noSMTProofs :: Applicative m => LoweredProject -> m ProjectProofs
 noSMTProofs = pure . M.map (const M.empty)
